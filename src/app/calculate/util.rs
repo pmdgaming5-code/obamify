@@ -145,7 +145,10 @@ impl GenerationSettings {
             proximity_importance: 13, // 20
             algorithm: Algorithm::Genetic,
             id,
-            sidelen: 128,
+            // WASM image matching runs on mobile CPU cores. 96x96 keeps
+            // default generation much lighter; users can still increase it
+            // from Advanced settings when they prefer higher detail.
+            sidelen: if cfg!(target_arch = "wasm32") { 96 } else { 128 },
             custom_target: None,
             target_crop_scale: CropScale::identity(),
             source_crop_scale: CropScale::identity(),
