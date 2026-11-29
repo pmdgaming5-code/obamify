@@ -496,31 +496,23 @@ impl App for ObamifyApp {
                                 };
 
                                 if button_response.clicked() {
-                                    // open file select
-                                    if let Some((ref img, ref settings)) = self.gui.saved_config {
-                                        self.gui.configuring_generation = Some((
-                                            img.clone(),
-                                            settings.clone_with_new_id(),
-                                            GuiImageCache::default(),
-                                        ));
-                                        #[cfg(target_arch = "wasm32")]
-                                        hide_icons();
-                                    } else {
-                                        prompt_image(
-                                            "choose image to obamify",
-                                            self,
-                                            |name: String, mut img: SourceImg, app: &mut ObamifyApp| {
-                                                img = ensure_reasonable_size(img);
-                                                app.gui.configuring_generation = Some((
-                                                    img,
-                                                    GenerationSettings::default(Uuid::new_v4(), name),
-                                                    GuiImageCache::default(),
-                                                ));
-                                                #[cfg(target_arch = "wasm32")]
-                                                hide_icons();
-                                            },
-                                        );
-                                    }
+                                    // Always ask for a new file. Reusing saved_config here
+                                    // silently reopened the previous photo instead of allowing
+                                    // the user to choose a different image.
+                                    prompt_image(
+                                        "choose image to obamify",
+                                        self,
+                                        |name: String, img: SourceImg, app: &mut ObamifyApp| {
+                                            let img = ensure_reasonable_size(img);
+                                            app.gui.configuring_generation = Some((
+                                                img,
+                                                GenerationSettings::default(Uuid::new_v4(), name),
+                                                GuiImageCache::default(),
+                                            ));
+                                            #[cfg(target_arch = "wasm32")]
+                                            hide_icons();
+                                        },
+                                    );
                                 }
                             });
                             ui.separator();
@@ -1158,8 +1150,9 @@ impl App for ObamifyApp {
                 });
         }
 
-        // continuous repaint for animation
-        ctx.request_repaint();
+        // Mobile WebView rendering is expensive at 60 FPS. A stable 30 FPS
+        // keeps the animation responsive while substantially reducing GPU load.
+        ctx.request_repaint_after(std::time::Duration::from_millis(33));
         self.frame_count += 1;
     }
 }
