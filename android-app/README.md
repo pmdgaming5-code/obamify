@@ -2,7 +2,8 @@
 
 This is an Android WebView shell around the repository's original Rust/WebAssembly application.
 
-- The original Rust app, shaders, worker, preset data, UI and image-processing implementation are built unchanged with Trunk.
+- The Rust/WebAssembly image-processing engine and shaders are built with Trunk.
+- The Android app starts with an empty screen and asks the user to upload a photo; no built-in preset gallery is loaded or displayed.
 - The compiled web files are bundled inside the APK; the app works without an internet connection.
 - Hardware-accelerated Android WebView/WebGL is enabled.
 - Image selection is connected to Android's document picker.
