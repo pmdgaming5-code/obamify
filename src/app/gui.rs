@@ -288,9 +288,21 @@ impl App for ObamifyApp {
                                     ProgressMsg::UpdateAssignments(assignments) => {
                                         self.sim.set_assignments(assignments, self.size.0)
                                     }
-                                    ProgressMsg::Progress(_) => todo!(),
-                                    ProgressMsg::Done(_) => todo!(),
-                                    ProgressMsg::Error(_) => todo!(),
+                                    ProgressMsg::Progress(progress) => {
+                                        self.gui.last_progress = progress;
+                                    }
+                                    ProgressMsg::Done(new_image) => {
+                                        self.preview_image = None;
+                                        self.current_image = Some(new_image.clone());
+                                        self.change_sim(device, &rs.queue, new_image);
+                                        self.gui.mode = GuiMode::Transform;
+                                        self.gui.animate = true;
+                                        ui.close();
+                                        break;
+                                    }
+                                    ProgressMsg::Error(error) => {
+                                        self.gui.show_error(error);
+                                    }
                                 }
                             }
 
