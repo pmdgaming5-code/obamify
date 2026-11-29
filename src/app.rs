@@ -9,8 +9,9 @@ pub use crate::app::calculate::worker::worker_entry;
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc;
+#[cfg(target_arch = "wasm32")]
+use std::collections::VecDeque;
 use std::{
-    collections::VecDeque,
     num::NonZeroU64,
     sync::{Arc, RwLock},
 };
