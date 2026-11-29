@@ -179,7 +179,7 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         applyImmersiveMode();
-        webView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
+        webView.setWebContentsDebuggingEnabled(false);
         webView.loadUrl("https://" + ASSET_HOST + "/assets/www/index.html#dev");
     }
 
