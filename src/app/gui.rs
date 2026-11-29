@@ -185,7 +185,9 @@ impl App for ObamifyApp {
                     depth_or_array_layers: 1,
                 },
             );
-        } else {
+        } else if self.current_image.is_some()
+            || matches!(self.gui.mode, GuiMode::Draw)
+        {
             self.run_gpu(rs);
 
             if self.gui.animate {
