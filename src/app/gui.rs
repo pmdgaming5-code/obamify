@@ -151,6 +151,12 @@ impl App for ObamifyApp {
         #[cfg(target_arch = "wasm32")]
         self.ensure_worker(ctx);
 
+        // Keep the renderer idle until there is a photo to display.
+        let should_render_gpu = self.current_image.is_some();
+        #[cfg(not(target_arch = "wasm32"))]
+        let should_render_gpu =
+            should_render_gpu || matches!(self.gui.mode, GuiMode::Draw);
+
         // Run GPU pipeline
         if let Some(img) = &self.preview_image {
             // show image
@@ -185,9 +191,7 @@ impl App for ObamifyApp {
                     depth_or_array_layers: 1,
                 },
             );
-        } else if self.current_image.is_some()
-            || matches!(self.gui.mode, GuiMode::Draw)
-        {
+        } else if should_render_gpu {
             self.run_gpu(rs);
 
             if self.gui.animate {
@@ -802,16 +806,19 @@ impl App for ObamifyApp {
                 self.gui.hide_error();
             }
         }
+        let has_displayable_image =
+            self.current_image.is_some() || self.preview_image.is_some();
+        #[cfg(not(target_arch = "wasm32"))]
+        let has_displayable_image =
+            has_displayable_image || matches!(self.gui.mode, GuiMode::Draw);
+
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
             .show(ctx, |ui| {
                 ui.with_layout(
                     egui::Layout::centered_and_justified(egui::Direction::TopDown),
                     |ui| {
-                        if self.current_image.is_some()
-                            || self.preview_image.is_some()
-                            || matches!(self.gui.mode, GuiMode::Draw)
-                        {
+                        if has_displayable_image {
                             if let Some(id) = self.egui_tex_id {
                                 let full = ui.available_size();
                                 let aspect = self.size.0 as f32 / self.size.1 as f32;
