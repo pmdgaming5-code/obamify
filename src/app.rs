@@ -98,6 +98,7 @@ pub struct ObamifyApp {
 
     gif_recorder: gif_recorder::GifRecorder,
     sim: Sim,
+    current_image: Option<Preset>,
 
     // Seeds CPU copy
     seeds: Vec<SeedPos>,
@@ -233,12 +234,10 @@ impl ObamifyApp {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         source: Preset,
-        change_index: usize,
     ) {
         let (seed_count, mut seeds, colors, mut sim) = morph_sim::init_image(self.size.0, source);
         sim.prepare_play(&mut seeds, self.reverse);
         self.apply_sim_init(device, queue, seed_count, seeds, colors, sim);
-        self.gui.current_preset = change_index;
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -262,30 +261,17 @@ impl ObamifyApp {
         let size = (DEFAULT_RESOLUTION, DEFAULT_RESOLUTION);
         egui_extras::install_image_loaders(&cc.egui_ctx);
 
-        // get all folders in ../presets
-        let presets: Vec<Preset> = if let Some(storage) = cc.storage {
-            eframe::get_value(storage, "presets").unwrap_or(get_presets())
-        } else {
-            get_presets()
-        };
-
-        let has_obamified_once = if let Some(storage) = cc.storage {
-            eframe::get_value::<bool>(storage, "has_obamified_once").unwrap_or(false)
-        } else {
-            false
-        };
-
-        #[cfg(target_arch = "wasm32")]
-        let random_preset = (js_sys::Math::random() * (presets.len() as f64)) as usize;
-
-        #[cfg(not(target_arch = "wasm32"))]
-        let random_preset = frand::Rand::with_seed(
-            std::time::SystemTime::now().elapsed().unwrap().as_nanos() as u64,
-        )
-        .gen_range(0..presets.len() as u64) as usize;
-
-        let (seed_count, seeds, colors, sim) =
-            morph_sim::init_image(size.0, presets[random_preset].clone());
+        // Start with one harmless placeholder seed so GPU buffers/textures
+        // have valid non-zero dimensions. No image is rendered until a user
+        // uploads and processes a photo.
+        let seed_count = 1;
+        let seeds = vec![SeedPos {
+            xy: [size.0 as f32 * 0.5, size.1 as f32 * 0.5],
+        }];
+        let colors = vec![SeedColor {
+            rgba: [0.0, 0.0, 0.0, 1.0],
+        }];
+        let sim = Sim::new("awaiting photo".to_owned());
 
         // === Buffers ===
         let seed_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -764,6 +750,7 @@ impl ObamifyApp {
             seed_buf,
             color_buf,
             sim,
+            current_image: None,
             params_common_buf,
             params_jfa_buf,
             seed_tex,
@@ -800,7 +787,7 @@ impl ObamifyApp {
             preview_image: None,
             #[cfg(not(target_arch = "wasm32"))]
             stroke_count: 0,
-            gui: gui::GuiState::default(presets, random_preset, has_obamified_once),
+            gui: gui::GuiState::default(),
             frame_count: 0,
             #[cfg(not(target_arch = "wasm32"))]
             current_drawing_id: Arc::new(AtomicU32::new(0)),
@@ -1557,12 +1544,9 @@ impl ObamifyApp {
     }
 
     fn reset_sim(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        self.change_sim(
-            device,
-            queue,
-            self.gui.presets[self.gui.current_preset].clone(),
-            self.gui.current_preset,
-        );
+        if let Some(current_image) = self.current_image.clone() {
+            self.change_sim(device, queue, current_image);
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -1782,39 +1766,3 @@ fn point_to_line_dist(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32) -> f
     }
 }
 
-macro_rules! include_presets {
-    ($($name:literal),*) => {
-        fn get_presets() -> Vec<Preset> {
-            vec![
-                $({
-                    let img = image::load_from_memory(include_bytes!(concat!(
-                        "../presets/",
-                        $name,
-                        "/source.png"
-                    )))
-                    .unwrap()
-                    .to_rgb8();
-                    Preset {
-                        inner: UnprocessedPreset {
-                            name: $name.to_owned(),
-                            width: img.width(),
-                            height: img.height(),
-                            source_img: img.into_raw(),
-                        },
-                        assignments: include_str!(concat!("../presets/", $name, "/assignments.json"))
-                            .to_string()
-                            .strip_prefix('[')
-                            .unwrap()
-                            .strip_suffix(']')
-                            .unwrap()
-                            .split(',')
-                            .map(|s| s.parse().unwrap())
-                            .collect::<Vec<usize>>(),
-                    }
-                }),*
-            ]
-        }
-    };
-}
-
-include_presets! { "wisetree", "blackhole", "cat", "cat2", "colorful" }
