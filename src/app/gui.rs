@@ -504,9 +504,21 @@ impl App for ObamifyApp {
                                         self,
                                         |name: String, img: SourceImg, app: &mut ObamifyApp| {
                                             let img = ensure_reasonable_size(img);
+                                            // Keep the last advanced/custom-target settings, but
+                                            // never reuse the previous source photo.
+                                            let mut settings = app.gui.saved_config
+                                                .as_ref()
+                                                .map(|(_, previous)| previous.clone_with_new_id())
+                                                .unwrap_or_else(|| {
+                                                    GenerationSettings::default(
+                                                        Uuid::new_v4(),
+                                                        name.clone(),
+                                                    )
+                                                });
+                                            settings.name = name;
                                             app.gui.configuring_generation = Some((
                                                 img,
-                                                GenerationSettings::default(Uuid::new_v4(), name),
+                                                settings,
                                                 GuiImageCache::default(),
                                             ));
                                             #[cfg(target_arch = "wasm32")]
@@ -1150,9 +1162,12 @@ impl App for ObamifyApp {
                 });
         }
 
-        // Mobile WebView rendering is expensive at 60 FPS. A stable 30 FPS
-        // keeps the animation responsive while substantially reducing GPU load.
+        // Limit the Web/WASM renderer on mobile to reduce GPU pressure,
+        // while preserving the native desktop app's original frame pacing.
+        #[cfg(target_arch = "wasm32")]
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
+        #[cfg(not(target_arch = "wasm32"))]
+        ctx.request_repaint();
         self.frame_count += 1;
     }
 }
