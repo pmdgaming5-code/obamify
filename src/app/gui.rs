@@ -674,10 +674,13 @@ impl App for ObamifyApp {
                                     self.gui.last_progress = p;
                                 }
                                 ProgressMsg::Error(err) => {
-                                    ui.label(format!("error: {}", err));
-                                    if ui.button("close").clicked() {
-                                        ui.close();
-                                    }
+                                    self.preview_image = None;
+                                    self.current_image = None;
+                                    self.gui.animate = false;
+                                    self.gui.hide_progress_modal();
+                                    self.gui.show_error(err);
+                                    ui.close();
+                                    break;
                                 }
                                 ProgressMsg::UpdatePreview {
                                     width,
@@ -689,6 +692,9 @@ impl App for ObamifyApp {
                                 }
                                 ProgressMsg::Cancelled => {
                                     self.preview_image = None;
+                                    self.current_image = None;
+                                    self.gui.animate = false;
+                                    self.gui.process_cancelled.store(false, Ordering::Relaxed);
                                     self.resize_textures(
                                         device,
                                         (DEFAULT_RESOLUTION, DEFAULT_RESOLUTION),
@@ -696,6 +702,7 @@ impl App for ObamifyApp {
                                     );
                                     self.gui.hide_progress_modal();
                                     ui.close();
+                                    break;
                                 }
                                 ProgressMsg::UpdateAssignments(assignments) => {
                                     self.sim.set_assignments(assignments, self.size.0)
@@ -801,7 +808,10 @@ impl App for ObamifyApp {
                 ui.with_layout(
                     egui::Layout::centered_and_justified(egui::Direction::TopDown),
                     |ui| {
-                        if self.current_image.is_some() || self.preview_image.is_some() {
+                        if self.current_image.is_some()
+                            || self.preview_image.is_some()
+                            || matches!(self.gui.mode, GuiMode::Draw)
+                        {
                             if let Some(id) = self.egui_tex_id {
                                 let full = ui.available_size();
                                 let aspect = self.size.0 as f32 / self.size.1 as f32;
