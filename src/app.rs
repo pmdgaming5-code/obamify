@@ -935,6 +935,8 @@ impl ObamifyApp {
 
     #[cfg(target_arch = "wasm32")]
     fn start_job(&mut self, src: UnprocessedPreset, settings: GenerationSettings) {
+        // A cancelled earlier job must not leak queued previews into this run.
+        self.inbox.clear();
         if let Some(w) = &self.worker {
             let req = calculate::worker::WorkerReq::Process {
                 source: src,
